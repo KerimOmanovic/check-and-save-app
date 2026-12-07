@@ -53,26 +53,17 @@
           (click)="setCategory(tab.key)"
         >
           <span class="cat-label">{{ tab.label }}</span>
-          <span class="cat-sub">{{ tab.subtitle }}</span>
+          <span class="cat-sub" *ngIf="tab.subtitle">{{ tab.subtitle }}</span>
         </button>
       </div>
     </nav>
+    <p *ngIf="categoryTabsError" role="status">{{ categoryTabsError }}</p>
   </header>
 
   <main class="page">
     <section class="section" id="popular">
       <div class="section-head">
-        <h2 class="h2">
-          <ng-container [ngSwitch]="activeCategory">
-            <span *ngSwitchCase="'popularno'">Popularni proizvodi</span>
-            <span *ngSwitchCase="'namirnice'">Namirnice</span>
-            <span *ngSwitchCase="'elektronika'">Elektronika</span>
-            <span *ngSwitchCase="'drogerija'">Drogerija</span>
-            <span *ngSwitchCase="'prodavnice'">Prodavnice</span>
-            <span *ngSwitchCase="'akcije'">Akcije</span>
-            <span *ngSwitchDefault>Popularni proizvodi</span>
-          </ng-container>
-        </h2>
+        <h2 class="h2">{{ activeCategoryTitle }}</h2>
 
         <button class="link-btn" type="button" (click)="scrollTo('stores')">
           Prodavnice

@@ -10,14 +10,13 @@ import { UserProfileDto } from '../../../../api-services/users/users-api.model';
 import { ProductImageCarouselComponent } from '../../../public/product-image-carousel/product-image-carousel.component';
 import { ProductsApiService } from '../../../../api-services/products/products-api.service';
 import { ListProductsQuery } from '../../../../api-services/products/products-api.models';
+import { CategoriesApiService } from '../../../../api-services/category/category-api.service';
 
 type CategoryKey =
   | 'popularno'
-  | 'namirnice'
-  | 'elektronika'
-  | 'drogerija'
   | 'prodavnice'
-  | 'akcije';
+  | 'akcije'
+  | `category-${number}`;
 
 type Product = {
   id: number;
@@ -52,6 +51,7 @@ export class HomeComponent implements OnInit {
   private currentUser = inject(CurrentUserService);
   private usersApi = inject(UsersApiService);
   private productsApi = inject(ProductsApiService);
+  private categoriesApi = inject(CategoriesApiService);
 
   activeCategory: CategoryKey = 'popularno';
   private readonly storageKey = 'client-home-active-category';
@@ -67,14 +67,40 @@ export class HomeComponent implements OnInit {
 
   private productCache: Map<string, Product[]> = new Map();
 
+  private readonly popularTab: CategoryTab = {
+    key: 'popularno',
+    label: 'Popularno',
+    subtitle: 'Top ponude danas',
+  };
+
+  private readonly storesTab: CategoryTab = {
+    key: 'prodavnice',
+    label: 'Prodavnice',
+    subtitle: 'Lokacije i radno vrijeme',
+  };
+
+  private readonly dealsTab: CategoryTab = {
+    key: 'akcije',
+    label: 'Akcije',
+    subtitle: 'Aktuelni popusti',
+  };
+
   categoryTabs: CategoryTab[] = [
-    { key: 'popularno', label: 'Popularno', subtitle: 'Top ponude danas' },
-    { key: 'namirnice', label: 'Namirnice', subtitle: 'Svježe i osnovno' },
-    { key: 'elektronika', label: 'Elektronika', subtitle: 'Uređaji i oprema' },
-    { key: 'drogerija', label: 'Drogerija', subtitle: 'Njega i higijena' },
-    { key: 'prodavnice', label: 'Prodavnice', subtitle: 'Lokacije i radno vrijeme' },
-    { key: 'akcije', label: 'Akcije', subtitle: 'Aktuelni popusti' },
+    this.popularTab,
+    this.storesTab,
+    this.dealsTab,
   ];
+
+  categoryTabsError = '';
+
+  get activeCategoryTitle(): string {
+    if (this.activeCategory === 'popularno') {
+      return 'Popularni proizvodi';
+    }
+
+    return this.categoryTabs.find((tab) => tab.key === this.activeCategory)?.label
+      ?? 'Popularni proizvodi';
+  }
 
   stores: Store[] = [
     { name: 'Prodavnica 1', city: 'Mostar', hours: '07:00 - 21:00' },
@@ -121,10 +147,37 @@ export class HomeComponent implements OnInit {
         error: () => { this.userProfile = null; },
       });
     }
-
+    this.loadCategoryTabs();
     this.loadProductsFromApi();
   }
+  private loadCategoryTabs(): void {
+    this.categoriesApi.list({ paging: { page: 1, pageSize: 10000 } }).subscribe({
+      next: ({ items }) => {
+        const categoryTabs = items.map((category): CategoryTab => ({
+          key: `category-${category.id}`,
+          label: category.name,
+          subtitle: category.description?.trim() ?? '',
+        }));
 
+        this.categoryTabs = [
+          this.popularTab,
+          ...categoryTabs,
+          this.storesTab,
+          this.dealsTab,
+        ];
+
+        const storedCategory = localStorage.getItem(this.storageKey);
+        if (storedCategory && this.isCategoryKey(storedCategory)) {
+          this.activeCategory = storedCategory;
+        }
+
+        this.updateActiveContent();
+      },
+      error: () => {
+        this.categoryTabsError = 'Kategorije trenutno nije moguće učitati.';
+      },
+    });
+  }
   private loadProductsFromApi(): void {
     this.isLoadingProducts = true;
 
