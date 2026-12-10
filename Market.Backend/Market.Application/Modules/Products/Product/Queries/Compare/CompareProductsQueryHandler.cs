@@ -1,10 +1,11 @@
 ﻿namespace Market.Application.Modules.Products.Product.Queries.Compare
 {
-    public sealed class CompareProductsQueryHandler(IAppDbContext ctx) : IRequestHandler<CompareProductsQuery, CompareProductsQueryDto>
+    public sealed class CompareProductsQueryHandler(IAppDbContext ctx, IAppCurrentUser currentUser) : IRequestHandler<CompareProductsQuery, CompareProductsQueryDto>
     {
         public async Task<CompareProductsQueryDto> Handle(CompareProductsQuery request, CancellationToken ct)
         {
             var requestedIds = ParseRequestedIds(request.Ids);
+            var showPrices = currentUser.IsAuthenticated;
 
             var seedProducts = await ctx.Products
                 .AsNoTracking()
@@ -45,14 +46,14 @@
                         StoreName = x.StoreEntity != null ? x.StoreEntity.Name : string.Empty,
                         BranchEntityId = x.BranchEntityId,
                         BranchAddress = x.BranchEntity != null ? x.BranchEntity.Address : string.Empty,
-                        Amount = x.Prices
+                        Amount = showPrices ? x.Prices
                             .OrderByDescending(p => p.DateUpdated)
                             .Select(p => (int?)p.Amount)
-                            .FirstOrDefault(),
-                        DateUpdated = x.Prices
+                            .FirstOrDefault() : null,
+                        DateUpdated = showPrices ? x.Prices
                             .OrderByDescending(p => p.DateUpdated)
                             .Select(p => (DateTime?)p.DateUpdated)
-                            .FirstOrDefault()
+                            .FirstOrDefault() : null
                     })
                     .OrderBy(x => x.Amount ?? int.MaxValue)
                     .ThenBy(x => x.StoreName)
@@ -92,16 +93,16 @@
 
         private sealed class ProductComparisonSeed
         {
-            public required int Id { get; init; }
-            public required string PublicId { get; init; }
-            public required string Name { get; init; }
-            public required string Description { get; init; }
-            public required string ImageURL { get; init; }
-            public required DateTime DateAdded { get; init; }
-            public required int CategoryEntityId { get; init; }
-            public required string CategoryName { get; init; }
-            public required int BrandEntityId { get; init; }
-            public required string BrandName { get; init; }
+            public int Id { get; init; }
+            public string PublicId { get; init; }
+            public string Name { get; init; }
+            public string Description { get; init; }
+            public string ImageURL { get; init; }
+            public DateTime DateAdded { get; init; }
+            public int CategoryEntityId { get; init; }
+            public string CategoryName { get; init; }
+            public int BrandEntityId { get; init; }
+            public string BrandName { get; init; }
         }
     }
 }

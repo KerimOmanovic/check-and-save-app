@@ -20,6 +20,7 @@ export interface ListProductsQueryDto {
   storeEntityId: number;
   storeLabel?: string | null;
   lowestPrice?: number | null;
+  imageURL?: string | null;
   imageUrl?: string | null;
   dateAdded: string;
 }

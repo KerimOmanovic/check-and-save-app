@@ -1,83 +1,70 @@
-<section class="comparison-page">
-  <div class="comparison-toolbar">
-    <button mat-button routerLink="/">
-      <mat-icon>arrow_back</mat-icon>
-      Nazad na pretragu
-    </button>
+@if (state$ | async; as state) {
+  <section class="comparison" [class.embedded]="embedded" id="poredjenje" aria-labelledby="compare-title">
+    @if (!embedded) {
+      <a class="action" routerLink="/" fragment="katalog">Nazad na katalog</a>
+    }
+    <header class="comparison-header">
+      <div>
+        <h2 id="compare-title">Poređenje po prodavnicama</h2>
+        <p aria-live="polite">Odabrano proizvoda: {{ state.ids.length }}</p>
+      </div>
+      @if (state.ids.length) {
+        <button class="action" type="button" (click)="clear()">Očisti odabir</button>
+      }
+    </header>
 
-    <button mat-stroked-button color="warn" type="button" (click)="clearComparison()">
-      <mat-icon>delete_outline</mat-icon>
-      Očisti poređenje
-    </button>
-  </div>
+    @if (!isAuthenticated() && state.ids.length) {
+      <a class="action" routerLink="/auth/login" [queryParams]="{ returnUrl }">
+        Prijavi se za cijene
+      </a>
+    }
 
-  <header class="comparison-hero">
-    <p class="eyebrow">Poređenje cijena</p>
-    <h1>Uporedi odabrane proizvode po prodavnici</h1>
-    <p>
-      Prikazujemo proizvode koje ste odabrali kroz ComparisonService, zajedno sa slikom,
-      nazivom, prodavnicama i posljednjom dostupnom cijenom iz novog compare API-ja.
-    </p>
-  </header>
-
-  <mat-card class="best-offer" *ngIf="cheapestRow as best">
-    <mat-icon>local_offer</mat-icon>
-    <div>
-      <span>Najpovoljnija opcija</span>
-      <strong>{{ best.productName }} u {{ best.storeName }} — {{ best.price | number:'1.2-2' }} KM</strong>
-    </div>
-
-  </mat-card>
-
-  <div class="loading-state" *ngIf="isLoading">
-    <mat-spinner diameter="36"></mat-spinner>
-    <span>Učitavamo poređenje cijena...</span>
-  </div>
-
-  <mat-card class="empty-state" *ngIf="!isLoading && errorMessage">
-    <mat-icon>error_outline</mat-icon>
-    <p>{{ errorMessage }}</p>
-  </mat-card>
-
-  <div class="comparison-table-wrap" *ngIf="!isLoading && !errorMessage && rows.length > 0">
-    <table class="comparison-table">
-      <thead>
-      <tr>
-        <th>Proizvod</th>
-        <th>Prodavnica</th>
-        <th>Cijena po prodavnici</th>
-        <th>Zadnje ažuriranje</th>
-      </tr>
-      </thead>
-      <tbody>
-      <tr *ngFor="let row of rows" [class.best-row]="cheapestRow?.productId === row.productId">
-        <td>
-          <div class="product-cell">
-            <img [src]="row.imageUrl" [alt]="row.productName" />
-            <div>
-              <span class="product-name">{{ row.productName }}</span>
-              <span class="product-id">ID: {{ row.productId }}</span>
-            </div>
+    @switch (state.status) {
+      @case ('loading') { <p role="status">Učitavanje ponuda…</p> }
+      @case ('empty') { <p>Odaberi proizvode iz kataloga.</p> }
+      @case ('error') { <p role="alert">Ponude trenutno nisu dostupne. Promijeni odabir i pokušaj ponovo.</p> }
+      @case ('ready') {
+        @if (state.best; as best) {
+          <p class="best">
+            <strong>Najniža prikazana cijena</strong>
+            {{ best.product.name }} · {{ best.offer.storeName }} · {{ best.offer.amount | number:'1.2-2' }} KM
+          </p>
+        }
+        @if (state.rows.length) {
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Ponude po prodavnicama">
+            <table>
+              <thead>
+              <tr>
+                <th scope="col">Proizvod</th><th scope="col">Prodavnica</th><th scope="col">Cijena</th>
+                @if (isAuthenticated()) { <th scope="col">Ažurirano</th> }
+              </tr>
+              </thead>
+              <tbody>
+                @for (row of state.rows; track row.product.id + ':' + row.offer.productId) {
+                  <tr [class.best-row]="row === state.best">
+                    <td>
+                      <div class="product-cell">
+                        @if (row.image) { <img [src]="row.image" alt="" loading="lazy" /> }
+                        <strong>{{ row.product.name }}</strong>
+                      </div>
+                    </td>
+                    <td>
+                      {{ row.offer.storeName || 'Nepoznata prodavnica' }}
+                      @if (row.offer.branchAddress) { <small>{{ row.offer.branchAddress }}</small> }
+                    </td>
+                    <td><app-catalog-price [amount]="row.offer.amount ?? null" /></td>
+                    @if (isAuthenticated()) {
+                      <td>{{ (row.offer.dateUpdated | date:'dd.MM.yyyy.') || '—' }}</td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
           </div>
-        </td>
-        <td>
-          <span class="store-name">{{ row.storeName }}</span>
-          <span class="product-id" *ngIf="row.branchAddress">{{ row.branchAddress }}</span>
-        </td>
-        <td>
-            <span class="price" *ngIf="row.price !== null; else noPrice">
-              {{ row.price | number:'1.2-2' }} KM
-            </span>
-          <ng-template #noPrice>
-            <span class="no-price">Nema cijene</span>
-          </ng-template>
-        </td>
-        <td>
-          <span *ngIf="row.dateUpdated; else noDate">{{ row.dateUpdated | date:'dd.MM.yyyy.' }}</span>
-          <ng-template #noDate>—</ng-template>
-        </td>
-      </tr>
-      </tbody>
-    </table>
-  </div>
-</section>
+        } @else {
+          <p>Nema dostupnih ponuda za odabrane proizvode.</p>
+        }
+      }
+    }
+  </section>
+}

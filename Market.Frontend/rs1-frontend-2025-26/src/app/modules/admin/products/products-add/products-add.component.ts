@@ -1,5 +1,6 @@
 import { Component, inject, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
+import { catchError, map, of, switchMap } from 'rxjs';
 import { BaseFormComponent } from '../../../../core/components/base-classes/base-form-component';
 import { CreateProductCommand } from '../../../../api-services/products/products-api.models';
 import { ProductsApiService } from '../../../../api-services/products/products-api.service';
@@ -38,6 +39,8 @@ export class ProductsAddComponent extends BaseFormComponent<any> implements OnIn
   stores: ListStoresQueryDto[] = [];
   branches: ListBranchesQueryDto[] = [];
   filteredBranches: ListBranchesQueryDto[] = [];
+  selectedImage: File | null = null;
+  imageError: string | null = null;
 
   ngOnInit(): void {
     this.initForm(false);
@@ -46,6 +49,22 @@ export class ProductsAddComponent extends BaseFormComponent<any> implements OnIn
   }
 
   protected loadData(): void {}
+
+  onImageSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    this.selectedImage = null;
+    this.imageError = null;
+
+    if (!file) return;
+
+    if (!/\.(jpe?g|png|webp)$/i.test(file.name) || file.size === 0 || file.size > 10 * 1024 * 1024) {
+      this.imageError = 'Odaberite JPG, PNG ili WEBP sliku veličine do 10 MB.';
+      return;
+    }
+
+    this.selectedImage = file;
+  }
 
   protected save(): void {
     if (this.form.invalid) {
@@ -56,7 +75,7 @@ export class ProductsAddComponent extends BaseFormComponent<any> implements OnIn
       return;
     }
 
-    if (this.isLoading) return;
+    if (this.isLoading || this.imageError) return;
 
     this.startLoading();
 
@@ -70,12 +89,27 @@ export class ProductsAddComponent extends BaseFormComponent<any> implements OnIn
         : formValue.dateAdded
     };
 
-    this.api.create(command).subscribe({
-      next: (response) => {
+    const image = this.selectedImage;
+    this.api.create(command).pipe(
+      switchMap(({ id }) => {
+        if (!image) return of({ id, imageFailed: false });
+
+        return this.api.uploadImage(id, image).pipe(
+          map(() => ({ id, imageFailed: false })),
+          catchError(() => of({ id, imageFailed: true })),
+        );
+      }),
+    ).subscribe({
+      next: ({ id, imageFailed }) => {
         this.stopLoading();
-        this.toaster.success('Proizvod dodan! Sada dodajte sliku.');
-        // Redirect na edit gdje se uploaduje slika
-        this.router.navigate(['/admin/products', response.id, 'edit']);
+        if (imageFailed) {
+          this.toaster.warning('Proizvod je sačuvan. Pokušajte ponovo učitati sliku u formi za uređivanje.');
+          this.router.navigate(['/admin/products', id, 'edit']);
+          return;
+        }
+
+        this.toaster.success('Proizvod je uspješno dodan.');
+        this.router.navigate(['/admin/products']);
       },
       error: (err) => {
         this.stopLoading();

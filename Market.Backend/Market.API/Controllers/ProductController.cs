@@ -35,6 +35,7 @@ public class ProductController(ISender sender) : ControllerBase
 
     [HttpGet("compare")]
     [AllowAnonymous]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<CompareProductsQueryDto> Compare([FromQuery] CompareProductsQuery query, CancellationToken ct)
     {
         return await sender.Send(query, ct);
@@ -49,6 +50,7 @@ public class ProductController(ISender sender) : ControllerBase
 
     [HttpGet]
     [AllowAnonymous]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<PageResult<ListProductsQueryDto>> List(
         [FromQuery] ListProductsQuery query,
         CancellationToken ct)

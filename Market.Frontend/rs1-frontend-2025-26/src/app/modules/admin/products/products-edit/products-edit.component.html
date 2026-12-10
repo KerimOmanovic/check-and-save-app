@@ -95,7 +95,7 @@
         <!-- Preview nove slike -->
         <div class="image-preview image-preview--new" *ngIf="previewUrl">
           <img [src]="previewUrl" alt="Nova slika" />
-          <span class="image-preview__caption">Nova slika (nije još uploadovana)</span>
+          <span class="image-preview__caption">Nova slika</span>
         </div>
 
         <div class="image-controls">
@@ -106,8 +106,9 @@
           <input
             id="imageInput"
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept=".jpg,.jpeg,.png,.webp"
             (change)="onFileSelected($event)"
+            [disabled]="isLoading || isUploading"
             style="display: none"
           />
 
@@ -115,7 +116,7 @@
             type="button"
             mat-raised-button
             class="btn-upload"
-            [disabled]="!selectedFile || isUploading"
+            [disabled]="!selectedFile || isUploading || isLoading"
             (click)="onUploadImage()">
             <mat-icon>cloud_upload</mat-icon>
             {{ isUploading ? 'Uploadovanje...' : 'Uploaduj sliku' }}
@@ -126,11 +127,11 @@
       </div>
 
       <div class="form-actions">
-        <button type="button" mat-stroked-button (click)="onCancel()" [disabled]="isLoading">
+        <button type="button" mat-stroked-button (click)="onCancel()" [disabled]="isLoading || isUploading">
           <mat-icon>close</mat-icon>
           Otkaži
         </button>
-        <button type="submit" mat-raised-button [disabled]="form.invalid || isLoading">
+        <button type="submit" mat-raised-button [disabled]="form.invalid || isLoading || isUploading">
           <mat-icon>save</mat-icon>
           Sačuvaj izmjene
         </button>

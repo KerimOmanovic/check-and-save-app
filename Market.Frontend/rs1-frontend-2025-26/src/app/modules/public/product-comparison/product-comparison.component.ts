@@ -1,20 +1,15 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, inject, Input, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-
+import { catchError, map, of, startWith, switchMap } from 'rxjs';
 import { ProductsApiService } from '../../../api-services/products/products-api.service';
 import { CompareProductDto, CompareStorePriceDto } from '../../../api-services/products/products-api.models';
+import { CurrentUserService } from '../../../core/services/auth/current-user.service';
 import { ComparisonService } from '../services/comparison.service';
 
-
 interface ComparisonRow {
-  productId: number;
-  productName: string;
-  imageUrl: string;
-  storeId: number;
-  storeName: string;
-  branchAddress: string;
-  price: number | null;
-  dateUpdated: string | null;
+  product: CompareProductDto;
+  offer: CompareStorePriceDto;
+  image: string | null;
 }
 
 @Component({
@@ -24,95 +19,47 @@ interface ComparisonRow {
   styleUrl: './product-comparison.component.scss',
 })
 export class ProductComparisonComponent implements OnInit {
+  @Input() embedded = false;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
-  private readonly comparisonService = inject(ComparisonService);
+  private readonly comparison = inject(ComparisonService);
   private readonly productsApi = inject(ProductsApiService);
 
+  protected readonly isAuthenticated = inject(CurrentUserService).isAuthenticated;
+  protected get returnUrl(): string { return this.embedded ? '/#katalog' : this.router.url; }
 
-  protected selectedProductIds: number[] = [];
-  protected rows: ComparisonRow[] = [];
-  protected isLoading = false;
-  protected errorMessage: string | null = null;
+  protected readonly state$ = this.comparison.selectedProductIds$.pipe(
+    switchMap((ids) => {
+      if (!ids.length) return of({ status: 'empty' as const, ids });
+      return this.productsApi.compare(ids).pipe(
+        map(({ products }) => {
+          const rows: ComparisonRow[] = products.flatMap((product) => {
+            const image = product.imageURL?.trim();
+            return product.prices.map((offer) => ({
+              product, offer, image: image && image !== 'placeholder' ? image : null,
+            }));
+          });
+          if (this.isAuthenticated()) {
+            rows.sort((a, b) => (a.offer.amount ?? Infinity) - (b.offer.amount ?? Infinity));
+          }
+          const best = this.isAuthenticated() ? rows.find((row) => row.offer.amount != null) : undefined;
+          return { status: 'ready' as const, ids, rows, best };
+        }),
+        startWith({ status: 'loading' as const, ids }),
+        catchError(() => of({ status: 'error' as const, ids })),
+      );
+    }),
+  );
 
   ngOnInit(): void {
-    this.selectedProductIds = this.resolveSelectedProductIds();
-
-    if (this.selectedProductIds.length === 0) {
-      this.errorMessage = 'Odaberite najmanje jedan proizvod za poređenje.';
-      return;
-    }
-
-    this.loadComparisonRows();
+    if (this.embedded) return;
+    const ids = ['leftId', 'rightId'].map((key) => Number(this.route.snapshot.paramMap.get(key)));
+    const routeIds = ids.filter((id) => Number.isSafeInteger(id) && id > 0);
+    if (routeIds.length) this.comparison.setSelectedProductIds(routeIds);
   }
 
-  protected get cheapestRow(): ComparisonRow | null {
-    return this.rows
-      .filter((row) => row.price !== null)
-      .reduce<ComparisonRow | null>((cheapest, row) => {
-        if (!cheapest || (row.price ?? Number.MAX_SAFE_INTEGER) < (cheapest.price ?? Number.MAX_SAFE_INTEGER)) {
-          return row;
-        }
-
-        return cheapest;
-      }, null);
-  }
-
-  protected clearComparison(): void {
-    this.comparisonService.clear();
-    this.router.navigate(['/']);
-  }
-
-  private resolveSelectedProductIds(): number[] {
-    const serviceIds = this.comparisonService.selectedProductIds;
-    if (serviceIds.length > 0) {
-      return serviceIds;
-    }
-
-
-    const leftId = Number(this.route.snapshot.paramMap.get('leftId'));
-    const rightId = Number(this.route.snapshot.paramMap.get('rightId'));
-    const routeIds = [leftId, rightId].filter((id) => Number.isFinite(id) && id > 0);
-
-    if (routeIds.length > 0) {
-      this.comparisonService.setSelectedProductIds(routeIds);
-    }
-
-    return routeIds;
-  }
-
-  private loadComparisonRows(): void {
-    this.isLoading = true;
-    this.errorMessage = null;
-
-    this.productsApi.compare(this.selectedProductIds).subscribe({
-      next: (response) => {
-        this.rows = response.products
-          .flatMap((product) => this.mapComparisonRows(product))
-          .sort((left, right) => (left.price ?? Number.MAX_SAFE_INTEGER) - (right.price ?? Number.MAX_SAFE_INTEGER));
-        this.isLoading = false;
-      },
-      error: () => {
-        this.errorMessage = 'Nije moguće učitati odabrane proizvode za poređenje.';
-        this.rows = [];
-        this.isLoading = false;
-      }
-    });
-  }
-
-  private mapComparisonRows(product: CompareProductDto): ComparisonRow[] {
-    return product.prices.map((price) => this.mapComparisonRow(product, price));
-  }
-  private mapComparisonRow(product: CompareProductDto, price: CompareStorePriceDto): ComparisonRow {
-    return {
-      productId: price.productId,
-      productName: product.name,
-      imageUrl: product.imageURL || 'assets/cart-icon.png',
-      storeId: price.storeEntityId,
-      storeName: price.storeName || `Prodavnica #${price.storeEntityId}`,
-      branchAddress: price.branchAddress,
-      price: price.amount ?? null,
-      dateUpdated: price.dateUpdated ?? null
-    };
+  protected clear(): void {
+    this.comparison.clear();
+    if (!this.embedded) this.router.navigate(['/']);
   }
 }
