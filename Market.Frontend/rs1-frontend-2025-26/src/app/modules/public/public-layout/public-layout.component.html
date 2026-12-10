@@ -29,14 +29,14 @@
         </p>
 
         <div class="hero-actions">
-          <button mat-raised-button class="btn-primary" (click)="navigateCta('/auth/register')">
+          <a mat-raised-button class="btn-primary" routerLink="/auth/register">
             <mat-icon>person_add</mat-icon>
             Registruj se besplatno
-          </button>
-          <button mat-stroked-button class="btn-secondary" (click)="navigateCta('/auth/login')">
+          </a>
+          <a mat-stroked-button class="btn-secondary" routerLink="/auth/login">
             <mat-icon>login</mat-icon>
             Prijavi se
-          </button>
+          </a>
         </div>
 
         <div class="hero-stores">
@@ -162,10 +162,10 @@
     <div class="cta-content">
       <h2>Spremni da počnete?</h2>
       <p>Pridružite se stotinama zadovoljnih korisnika koji su već unaprijedili svoje poslovanje</p>
-      <button mat-raised-button class="btn-primary cta-large-button" (click)="navigateCta('/auth/login')">
+      <a mat-raised-button class="btn-primary cta-large-button" routerLink="/auth/login">
         <mat-icon>login</mat-icon>
         Prijavite se sada
-      </button>
+      </a>
     </div>
   </section>
 

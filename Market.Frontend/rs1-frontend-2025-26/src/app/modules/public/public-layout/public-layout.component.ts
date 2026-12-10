@@ -1,7 +1,6 @@
 import { Component, HostListener, OnInit } from '@angular/core';
 import { Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs/operators';
-import { CurrentUserService } from '../../../core/services/auth/current-user.service';
 
 @Component({
   selector: 'app-public-layout',
@@ -13,10 +12,7 @@ export class PublicLayoutComponent implements OnInit {
   currentYear: string = new Date().getFullYear().toString();
   showScrollTop = false;
 
-  constructor(
-    private router: Router,
-    private currentUser: CurrentUserService
-  ) {}
+  constructor(private router: Router) {}
 
   ngOnInit(): void {
     this.router.events
@@ -33,13 +29,5 @@ export class PublicLayoutComponent implements OnInit {
 
   scrollToTop(): void {
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
-  navigateCta(guestRoute: string): void {
-    if (this.currentUser.isAuthenticated()) {
-      this.router.navigate(['/client/home']);
-    } else {
-      this.router.navigate([guestRoute]);
-    }
   }
 }
