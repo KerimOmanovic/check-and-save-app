@@ -1,4 +1,5 @@
 ﻿using Market.Application.Abstractions;
+using Market.Application.Common.Exceptions;
 using Market.Shared.Options;
 using Microsoft.Extensions.Options;
 using SkiaSharp;
@@ -51,9 +52,13 @@ public sealed class SupabaseStorageService : IStorageService
         inputStream.CopyTo(ms);
         ms.Position = 0;
 
-        using var bitmap = SKBitmap.Decode(ms);
-        if (bitmap == null)
-            throw new InvalidOperationException("Failed to decode image.");
+        using var codec = SKCodec.Create(ms);
+        if (codec is null || codec.EncodedFormat is not (SKEncodedImageFormat.Jpeg or SKEncodedImageFormat.Png or SKEncodedImageFormat.Webp))
+            throw new MarketBusinessRuleException("image.invalid_content", "The file is not a valid JPEG, PNG or WebP image.");
+
+        using var bitmap = SKBitmap.Decode(codec);
+        if (bitmap is null)
+            throw new MarketBusinessRuleException("image.invalid_content", "The image could not be decoded.");
 
         SKBitmap resized = bitmap;
         if (bitmap.Width > 800)

@@ -13,6 +13,7 @@ import { ListCategoriesQueryDto } from '../../../../api-services/category/catego
 import { ListBrandsQueryDto } from '../../../../api-services/brand/brand-api.model';
 import { ListStoresQueryDto } from '../../../../api-services/stores/stores-api.models';
 import { ListBranchesQueryDto } from '../../../../api-services/branches/branches-api.models';
+import { ProductImageUpload } from '../product-image-picker/product-image-upload';
 import { allItemsPaging } from '../../../../core/models/paging/paging-utils';
 
 @Component({
@@ -20,10 +21,11 @@ import { allItemsPaging } from '../../../../core/models/paging/paging-utils';
   standalone: false,
   templateUrl: './products-add.component.html',
   styleUrl: './products-add.component.scss',
-  providers: [ProductFormService]
+  providers: [ProductFormService, ProductImageUpload]
 })
 export class ProductsAddComponent extends BaseFormComponent<any> implements OnInit {
 
+  protected readonly image = inject(ProductImageUpload);
   private api = inject(ProductsApiService);
   private categoriesApi = inject(CategoriesApiService);
   private brandsApi = inject(BrandsApiService);
@@ -32,6 +34,8 @@ export class ProductsAddComponent extends BaseFormComponent<any> implements OnIn
   private formService = inject(ProductFormService);
   private router = inject(Router);
   private toaster = inject(ToasterService);
+
+  protected createdProductId: number | null = null;
 
   categories: ListCategoriesQueryDto[] = [];
   brands: ListBrandsQueryDto[] = [];
@@ -56,7 +60,7 @@ export class ProductsAddComponent extends BaseFormComponent<any> implements OnIn
       return;
     }
 
-    if (this.isLoading) return;
+    if (this.createdProductId !== null || this.isLoading || this.image.checking() || this.image.validationError()) return;
 
     this.startLoading();
 
@@ -73,9 +77,14 @@ export class ProductsAddComponent extends BaseFormComponent<any> implements OnIn
     this.api.create(command).subscribe({
       next: (response) => {
         this.stopLoading();
-        this.toaster.success('Proizvod dodan! Sada dodajte sliku.');
-        // Redirect na edit gdje se uploaduje slika
-        this.router.navigate(['/admin/products', response.id, 'edit']);
+        if (!this.image.file()) {
+          this.finish();
+          return;
+        }
+
+        this.createdProductId = response.id;
+        this.form.disable({ emitEvent: false });
+        this.uploadImage();
       },
       error: (err) => {
         this.stopLoading();
@@ -101,6 +110,21 @@ export class ProductsAddComponent extends BaseFormComponent<any> implements OnIn
         this.toaster.error(errorMsg);
       }
     });
+  }
+
+  protected uploadImage(): void {
+    const file = this.image.file();
+    if (this.createdProductId === null || !file || this.image.uploading()) return;
+
+    this.image.upload(this.createdProductId, file).subscribe({
+      next: () => this.finish(),
+      error: () => {},
+    });
+  }
+
+  private finish(): void {
+    this.toaster.success('Proizvod je uspješno dodan.');
+    this.router.navigate(['/admin/products']);
   }
 
   protected override initForm(isEdit: boolean): void {

@@ -82,55 +82,19 @@
         </mat-form-field>
       </div>
 
-      <!-- ── Image Upload Section ── -->
-      <div class="image-section">
-        <div class="image-section__label">Slika proizvoda</div>
-
-        <!-- Trenutna slika -->
-        <div class="image-preview" *ngIf="currentImageUrl && !previewUrl">
-          <img [src]="currentImageUrl" alt="Trenutna slika" />
-          <span class="image-preview__caption">Trenutna slika</span>
-        </div>
-
-        <!-- Preview nove slike -->
-        <div class="image-preview image-preview--new" *ngIf="previewUrl">
-          <img [src]="previewUrl" alt="Nova slika" />
-          <span class="image-preview__caption">Nova slika (nije još uploadovana)</span>
-        </div>
-
-        <div class="image-controls">
-          <label class="btn-select-file" for="imageInput">
-            <mat-icon>attach_file</mat-icon>
-            Odaberi sliku
-          </label>
-          <input
-            id="imageInput"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            (change)="onFileSelected($event)"
-            style="display: none"
-          />
-
-          <button
-            type="button"
-            mat-raised-button
-            class="btn-upload"
-            [disabled]="!selectedFile || isUploading"
-            (click)="onUploadImage()">
-            <mat-icon>cloud_upload</mat-icon>
-            {{ isUploading ? 'Uploadovanje...' : 'Uploaduj sliku' }}
-          </button>
-        </div>
-
-        <p class="image-hint">Dozvoljeni formati: JPG, PNG, WEBP. Max veličina: 10MB. Slika će biti automatski kompresovana.</p>
-      </div>
+      <app-product-image-picker
+        [disabled]="isLoading"
+        [currentImage]="currentImageUrl"
+        [canUpload]="true"
+        (uploadRequested)="uploadImage()"
+      />
 
       <div class="form-actions">
-        <button type="button" mat-stroked-button (click)="onCancel()" [disabled]="isLoading">
+        <button type="button" mat-stroked-button (click)="onCancel()" [disabled]="isLoading || image.uploading()">
           <mat-icon>close</mat-icon>
           Otkaži
         </button>
-        <button type="submit" mat-raised-button [disabled]="form.invalid || isLoading">
+        <button type="submit" mat-raised-button [disabled]="form.invalid || isLoading || image.uploading() || image.checking() || !!image.validationError()">
           <mat-icon>save</mat-icon>
           Sačuvaj izmjene
         </button>

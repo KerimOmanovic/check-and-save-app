@@ -19,6 +19,8 @@ import { BranchesComponent } from './branches/branches.component';
 import { BranchesAddComponent } from './branches/branches-add/branches-add.component';
 import { BranchesEditComponent } from './branches/branches-edit/branches-edit.component';
 
+import { ProductImagePickerComponent } from './products/product-image-picker/product-image-picker.component';
+
 import { MatIconModule } from '@angular/material/icon';
 import {BrandAddComponent} from './brand/brand-add/brand-add.component';
 import {BrandEditComponent} from './brand/brand-edit/brand-edit.component';
@@ -52,6 +54,7 @@ import {CategoryEditComponent} from './category/category-edit/category-edit.comp
     AdminRoutingModule,
     SharedModule,
     MatIconModule,
+    ProductImagePickerComponent,
     //
   ]
 })

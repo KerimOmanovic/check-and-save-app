@@ -15,11 +15,6 @@
         <p>Čuvanje podataka...</p>
       </div>
 
-      <div class="info-banner">
-        <mat-icon>info</mat-icon>
-        <span>Slika se dodaje u sljedećem koraku nakon kreiranja proizvoda.</span>
-      </div>
-
       <mat-form-field appearance="outline" class="full-width">
         <mat-label>Naziv proizvoda *</mat-label>
         <input matInput formControlName="name" placeholder="npr. iPhone 15" />
@@ -90,15 +85,27 @@
         <mat-error *ngIf="hasError('dateAdded')">{{ getErrorMessage('dateAdded') }}</mat-error>
       </mat-form-field>
 
+      @if (createdProductId !== null) {
+        <p role="status">Proizvod je sačuvan. Ovdje možete učitati sliku.</p>
+      }
+      <app-product-image-picker
+        [disabled]="isLoading"
+        [canUpload]="createdProductId !== null"
+        (uploadRequested)="uploadImage()"
+      />
+
       <div class="form-actions">
-        <button type="button" mat-stroked-button (click)="onCancel()" [disabled]="isLoading">
+        <button type="button" mat-stroked-button (click)="onCancel()" [disabled]="isLoading || image.uploading()">
           <mat-icon>close</mat-icon>
-          Otkaži
+          {{ createdProductId === null ? 'Otkaži' : 'Završi bez slike' }}
         </button>
-        <button type="submit" mat-raised-button [disabled]="form.invalid || isLoading">
-          <mat-icon>arrow_forward</mat-icon>
-          Dalje — Dodaj sliku
-        </button>
+        @if (createdProductId === null) {
+          <button type="submit" mat-raised-button
+                  [disabled]="form.invalid || isLoading || image.checking() || !!image.validationError()">
+            <mat-icon>save</mat-icon>
+            Sačuvaj proizvod
+          </button>
+        }
       </div>
     </form>
   </div>

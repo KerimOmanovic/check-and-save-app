@@ -16,6 +16,7 @@ import { ListCategoriesQueryDto } from '../../../../api-services/category/catego
 import { ListBrandsQueryDto } from '../../../../api-services/brand/brand-api.model';
 import { ListStoresQueryDto } from '../../../../api-services/stores/stores-api.models';
 import { ListBranchesQueryDto } from '../../../../api-services/branches/branches-api.models';
+import { ProductImageUpload } from '../product-image-picker/product-image-upload';
 import { allItemsPaging } from '../../../../core/models/paging/paging-utils';
 
 @Component({
@@ -23,9 +24,10 @@ import { allItemsPaging } from '../../../../core/models/paging/paging-utils';
   standalone: false,
   templateUrl: './products-edit.component.html',
   styleUrl: './products-edit.component.scss',
-  providers: [ProductFormService]
+  providers: [ProductFormService, ProductImageUpload]
 })
 export class ProductsEditComponent extends BaseFormComponent<GetProductByIdQueryDto> implements OnInit {
+  protected readonly image = inject(ProductImageUpload);
   private api = inject(ProductsApiService);
   private categoriesApi = inject(CategoriesApiService);
   private brandsApi = inject(BrandsApiService);
@@ -45,14 +47,11 @@ export class ProductsEditComponent extends BaseFormComponent<GetProductByIdQuery
   branches: ListBranchesQueryDto[] = [];
   filteredBranches: ListBranchesQueryDto[] = [];
 
-  // Image upload
   currentImageUrl: string | null = null;
-  isUploading = false;
-  selectedFile: File | null = null;
-  previewUrl: string | null = null;
 
   ngOnInit(): void {
     this.productId = Number(this.route.snapshot.params['id']);
+    this.form = this.formService.createProductForm();
     this.initForm(true);
     this.loadFilters();
   }
@@ -63,7 +62,7 @@ export class ProductsEditComponent extends BaseFormComponent<GetProductByIdQuery
       next: (product: GetProductByIdQueryDto) => {
         this.model = product;
         this.form = this.formService.createProductForm(product);
-        this.currentImageUrl = product.imageURL || null;
+        this.currentImageUrl = product.imageURL && product.imageURL !== 'placeholder' ? product.imageURL : null;
         this.dateAddedLabel = product.dateAdded;
         this.stopLoading();
 
@@ -93,7 +92,7 @@ export class ProductsEditComponent extends BaseFormComponent<GetProductByIdQuery
       return;
     }
 
-    if (this.isLoading) return;
+    if (this.isLoading || this.image.uploading() || this.image.checking() || this.image.validationError()) return;
 
     this.startLoading();
 
@@ -102,8 +101,11 @@ export class ProductsEditComponent extends BaseFormComponent<GetProductByIdQuery
     this.api.update(this.productId, command).subscribe({
       next: () => {
         this.stopLoading();
-        this.toaster.success('Proizvod je uspješno ažuriran');
-        this.router.navigate(['/admin/products']);
+        if (this.image.file()) {
+          this.uploadImage(true);
+        } else {
+          this.finish();
+        }
       },
       error: (err: any) => {
         this.stopLoading('Greška pri ažuriranju proizvoda');
@@ -112,40 +114,31 @@ export class ProductsEditComponent extends BaseFormComponent<GetProductByIdQuery
     });
   }
 
-  // === IMAGE UPLOAD ===
+  protected uploadImage(finishAfterUpload = false): void {
+    const file = this.image.file();
+    if (!file || this.isLoading || this.image.uploading()) return;
 
-  onFileSelected(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    if (!input.files?.length) return;
-
-    this.selectedFile = input.files[0];
-
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      this.previewUrl = e.target?.result as string;
-    };
-    reader.readAsDataURL(this.selectedFile);
+    this.image.upload(this.productId, file).subscribe({
+      next: ({ imageUrl }) => {
+        this.currentImageUrl = imageUrl;
+        this.form.patchValue({ imageURL: imageUrl });
+        if (finishAfterUpload) {
+          this.finish();
+        } else {
+          this.toaster.success('Slika je uspješno učitana.');
+        }
+      },
+      error: () => {
+        if (finishAfterUpload) {
+          this.toaster.warning('Podaci o proizvodu su sačuvani. Ponovite učitavanje slike.');
+        }
+      },
+    });
   }
 
-  onUploadImage(): void {
-    if (!this.selectedFile || this.isUploading) return;
-
-    this.isUploading = true;
-    this.api.uploadImage(this.productId, this.selectedFile).subscribe({
-      next: (result) => {
-        this.currentImageUrl = result.imageUrl;
-        this.form.patchValue({ imageURL: result.imageUrl });
-        this.previewUrl = null;
-        this.selectedFile = null;
-        this.isUploading = false;
-        this.toaster.success('Slika je uspješno uploadovana');
-      },
-      error: (err: any) => {
-        this.isUploading = false;
-        this.toaster.error('Greška pri uploadu slike');
-        console.error('Upload image error:', err);
-      }
-    });
+  private finish(): void {
+    this.toaster.success('Proizvod je uspješno ažuriran.');
+    this.router.navigate(['/admin/products']);
   }
 
   onCancel(): void {
